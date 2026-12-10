@@ -5,6 +5,10 @@ instance/
 *.db-wal
 *.db-shm
 .env
+.env.*
+!.env.example
 .venv/
 venv/
 .pytest_cache/
+.neon
+node_modules/

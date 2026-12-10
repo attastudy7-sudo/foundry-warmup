@@ -40,7 +40,7 @@ device setting), keyboard use and screen-reader labels, and automated tests that
 - **Database:** Postgres (Neon) when `DATABASE_URL` is set; otherwise a SQLite file, so local runs need no setup.
 - **Passwords:** hashed with scrypt (Werkzeug). Plain-text passwords are never stored.
 - **Server:** gunicorn.
-- **Hosting:** (fill in, for example Render / Railway / Fly.io) over HTTPS.
+- **Hosting:** (fill in, for example Render / Railway / Fly.io) over HTTPS. The database is on Neon in AWS `us-east-2` (Ohio), so host the app in or near that region.
 
 Security measures: CSRF tokens on every form, `HttpOnly` + `SameSite=Lax` + `Secure` cookies, HTTPS redirect and
 HSTS in production, a Content Security Policy, `no-store` caching of pages, escaped output, a limit on repeated
@@ -57,6 +57,15 @@ SEED_DEMO=1 python -m flask --app wsgi run      # Windows PowerShell: $env:SEED_
 ```
 
 Open http://127.0.0.1:5000 and sign up, or log in with the test account above.
+
+To run locally against the linked Neon database instead of SQLite (this is live data):
+
+```bash
+npm install
+npx neon login                      # once
+npx neon env pull                   # writes .env.local (ignored by git)
+SECRET_KEY=any-long-string npx neon-env run -- python -m flask --app wsgi run
+```
 
 Run the tests:
 

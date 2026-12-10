@@ -1,6 +1,9 @@
 .git
 __pycache__
 instance
+node_modules
+.neon
 *.db
 .env
+.env.*
 tests

@@ -107,6 +107,8 @@ def init_app(app):
         return
     if psycopg is None:
         raise RuntimeError("DATABASE_URL is set: install it with pip install -r requirements.txt")
+    # Neon pools on its side too, but opening a connection costs several round
+    # trips, so a few are kept open here and handed back after every request.
     app.extensions["pg_pool"] = ConnectionPool(
         url,
         min_size=0,
