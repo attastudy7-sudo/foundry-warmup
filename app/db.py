@@ -1,6 +1,8 @@
 """Database access: Postgres when DATABASE_URL is set, otherwise a SQLite file."""
 import os
 import sqlite3
+import threading
+from contextlib import contextmanager
 
 from flask import current_app, g
 
@@ -12,6 +14,7 @@ except ImportError:  # only needed with DATABASE_URL
     psycopg = None
 
 HERE = os.path.dirname(__file__)
+_pool_lock = threading.Lock()
 
 Error = (sqlite3.Error,) + ((psycopg.Error,) if psycopg else ())
 IntegrityError = (sqlite3.IntegrityError,) + ((psycopg.IntegrityError,) if psycopg else ())
@@ -20,9 +23,10 @@ IntegrityError = (sqlite3.IntegrityError,) + ((psycopg.IntegrityError,) if psyco
 class Database:
     """The same few calls for both databases. SQL is written with ? placeholders."""
 
-    def __init__(self, conn, postgres):
+    def __init__(self, conn, postgres, pool=None):
         self.conn = conn
         self.postgres = postgres
+        self.pool = pool  # where the connection goes back to, if anywhere
 
     def _sql(self, sql):
         return sql.replace("?", "%s") if self.postgres else sql
@@ -42,11 +46,41 @@ class Database:
         self.conn.rollback()
 
 
+def _connect_options():
+    # prepare_threshold=None keeps Neon's pooled (PgBouncer) address working.
+    return {"row_factory": dict_row, "prepare_threshold": None}
+
+
+def _pool():
+    """This process's connection pool, created on first use.
+
+    Never create it at start-up: gunicorn --preload (Render's default) builds the
+    app once and then forks. A pool's background threads do not survive a fork,
+    so the workers could never open a new connection.
+    """
+    with _pool_lock:
+        pid, pool = current_app.extensions.get("pg_pool", (None, None))
+        if pid != os.getpid():
+            # Neon pools on its side too, but opening a connection costs several
+            # round trips, so a few are kept open here between requests.
+            pool = ConnectionPool(
+                current_app.config["DATABASE_URL"],
+                min_size=0,
+                max_size=5,
+                timeout=20,  # a sleeping Neon database takes a moment to wake
+                kwargs=_connect_options(),
+                check=ConnectionPool.check_connection,
+                open=True,
+            )
+            current_app.extensions["pg_pool"] = (os.getpid(), pool)
+        return pool
+
+
 def get_db():
     if "db" not in g:
-        pool = current_app.extensions.get("pg_pool")
-        if pool:
-            g.db = Database(pool.getconn(), postgres=True)
+        if current_app.config.get("DATABASE_URL"):
+            pool = _pool()
+            g.db = Database(pool.getconn(), postgres=True, pool=pool)
         else:
             conn = sqlite3.connect(current_app.config["DATABASE_PATH"], timeout=10)
             conn.row_factory = sqlite3.Row
@@ -59,14 +93,28 @@ def close_db(_error=None):
     db = g.pop("db", None)
     if db is None:
         return
-    if not db.postgres:
+    if db.pool is None:
         db.conn.close()
         return
     try:
         db.rollback()  # end the read transaction before reuse
     except psycopg.Error:
         pass  # a dead connection; the pool discards it
-    current_app.extensions["pg_pool"].putconn(db.conn)
+    db.pool.putconn(db.conn)
+
+
+@contextmanager
+def startup_db():
+    """Give start-up work its own connection and close it again, so that nothing
+    is left open for forked workers to share."""
+    url = current_app.config.get("DATABASE_URL")
+    if url:
+        conn = psycopg.connect(url, **_connect_options())
+        g.db = Database(conn, postgres=True)
+    try:
+        yield
+    finally:
+        close_db()
 
 
 def _schema(name):
@@ -102,20 +150,5 @@ def _migrate(db):
 
 def init_app(app):
     app.teardown_appcontext(close_db)
-    url = app.config.get("DATABASE_URL")
-    if not url:
-        return
-    if psycopg is None:
+    if app.config.get("DATABASE_URL") and psycopg is None:
         raise RuntimeError("DATABASE_URL is set: install it with pip install -r requirements.txt")
-    # Neon pools on its side too, but opening a connection costs several round
-    # trips, so a few are kept open here and handed back after every request.
-    app.extensions["pg_pool"] = ConnectionPool(
-        url,
-        min_size=0,
-        max_size=5,
-        timeout=20,  # a sleeping Neon database takes a moment to wake
-        # prepare_threshold=None keeps Neon's pooled (PgBouncer) address working.
-        kwargs={"row_factory": dict_row, "prepare_threshold": None},
-        check=ConnectionPool.check_connection,
-        open=True,
-    )

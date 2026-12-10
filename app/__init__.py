@@ -67,7 +67,7 @@ def create_app(config=None):
     for code in (400, 404, 405, 413, 429, 500):
         app.register_error_handler(code, _error_page)
 
-    with app.app_context():
+    with app.app_context(), db.startup_db():
         db.init_db()
         if app.config["SEED_DEMO"]:
             from .seed import seed_demo

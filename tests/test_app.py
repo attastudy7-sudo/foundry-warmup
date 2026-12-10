@@ -433,3 +433,19 @@ def test_seed_creates_test_account_once(tmp_path):
     assert query(again, "SELECT COUNT(*) FROM lists")[0][0] == 3
     assert query(again, "SELECT COUNT(*) FROM items WHERE done=1")[0][0] >= 1
     assert query(again, "SELECT COUNT(*) FROM items WHERE done=0")[0][0] >= 1
+
+
+@pytest.mark.skipif(
+    not (POSTGRES_URL and hasattr(os, "fork")), reason="needs Postgres and fork()"
+)
+def test_workers_forked_after_startup_can_connect(app):
+    """gunicorn --preload (Render's default) builds the app, then forks."""
+    assert "pg_pool" not in app.extensions  # nothing for the workers to inherit
+    pid = os.fork()
+    if pid == 0:
+        status = 1
+        try:
+            status = 0 if app.test_client().get("/healthz").status_code == 200 else 1
+        finally:
+            os._exit(status)
+    assert os.waitpid(pid, 0)[1] == 0
