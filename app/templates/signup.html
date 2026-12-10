@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Sign up{% endblock %}
+{% block content %}
+<section class="card auth">
+  <header class="auth-head">
+    {{ ui.logo(44) }}
+    <h1>Create your account</h1>
+    <p class="lede">Your lists, on any device.</p>
+  </header>
+  <form method="post" action="{{ url_for('auth.signup') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label class="sr-only" for="email">Email</label>
+    <input id="email" name="email" type="email" placeholder="Email" autocomplete="email" value="{{ email }}"
+           {% if errors.email %}aria-invalid="true" aria-describedby="email-error"{% endif %}>
+    {% if errors.email %}<p class="error" id="email-error" role="alert">{{ errors.email }}</p>{% endif %}
+
+    <label class="sr-only" for="password">Password</label>
+    <input id="password" name="password" type="password" placeholder="Password (8+ characters)" autocomplete="new-password"
+           aria-describedby="password-hint{% if errors.password %} password-error{% endif %}"
+           {% if errors.password %}aria-invalid="true"{% endif %}>
+    <p class="sr-only" id="password-hint">At least 8 characters.</p>
+    {% if errors.password %}<p class="error" id="password-error" role="alert">{{ errors.password }}</p>{% endif %}
+
+    <button class="btn btn-primary block">Sign up</button>
+  </form>
+  <p class="auth-alt">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+</section>
+{% endblock %}

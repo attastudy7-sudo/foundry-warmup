@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}My lists{% endblock %}
+{% block content %}
+{% set total_open = lists | sum(attribute='open_count') %}
+{% set total_done = lists | sum(attribute='done_count') %}
+<div class="page">
+  <header class="hero">
+    <div class="hero-copy">
+      <h1>My lists</h1>
+      <p class="lede">
+        {% if total_open %}{{ total_open }} thing{{ '' if total_open == 1 else 's' }} left to do across {{ lists | length }} list{{ '' if lists | length == 1 else 's' }}.
+        {% elif total_done %}All caught up. Enjoy it.
+        {% else %}A clean slate. Start with one small thing.{% endif %}
+      </p>
+      <dl class="stats">
+        <div><dt>Open</dt><dd>{{ total_open }}</dd></div>
+        <div><dt>Done</dt><dd>{{ total_done }}</dd></div>
+        <div><dt>Lists</dt><dd>{{ lists | length }}</dd></div>
+      </dl>
+    </div>
+    {{ ui.ring(total_done, total_open, 132, 12, label=true) }}
+  </header>
+
+  {% if not lists %}<p class="empty-line">You have no lists yet. Create your first one below.</p>{% endif %}
+
+  <ul class="cards">
+    {% for l in lists %}
+    <li class="card list-card tone-{{ l.id % 6 }}">
+      <a class="list-link" href="{{ url_for('main.view_list', list_id=l.id) }}">
+        <span class="list-card-head">
+          {{ ui.ring(l.done_count, l.open_count, 34, 4) }}
+          <span class="list-go">{{ ui.icon('arrow') }}</span>
+        </span>
+        <span class="list-name">{{ l.name }}</span>
+        <span class="preview">
+          {% for text in previews.get(l.id, []) %}<span class="preview-line">{{ text }}</span>
+          {% else %}<span class="preview-none">{{ 'Everything is ticked off' if l.done_count else 'No items yet' }}</span>{% endfor %}
+        </span>
+        <span class="list-meta"><span class="pill">{{ l.open_count }} open</span><span>{{ l.done_count }} done</span></span>
+      </a>
+    </li>
+    {% endfor %}
+    <li class="card new-card">
+      <form method="post" action="{{ url_for('main.create_list') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <span class="new-icon">{{ ui.icon('plus', 22) }}</span>
+        <label for="new-list">Start a new list</label>
+        <input id="new-list" name="name" maxlength="100" placeholder="e.g. Groceries" required autocomplete="off">
+        <button class="btn btn-primary">Create list</button>
+      </form>
+    </li>
+  </ul>
+</div>
+{% endblock %}

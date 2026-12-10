@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Delete list{% endblock %}
+{% block content %}
+<section class="card dialog">
+  <span class="dialog-icon">{{ ui.icon('trash', 24) }}</span>
+  <h1>Delete this list?</h1>
+  <p>You are about to delete <strong>{{ lst.name }}</strong>{% if total %} and its {{ total }} item{{ '' if total == 1 else 's' }}{% endif %}. This cannot be undone.</p>
+  <form class="row" method="post" action="{{ url_for('main.delete_list', list_id=lst.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <a class="btn" href="{{ url_for('main.view_list', list_id=lst.id) }}">Cancel</a>
+    <button class="btn btn-danger">Yes, delete it</button>
+  </form>
+</section>
+{% endblock %}

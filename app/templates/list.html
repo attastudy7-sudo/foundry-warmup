@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ lst.name }}{% endblock %}
+{% block content %}
+<div class="page page-narrow tone-{{ lst.id % 6 }}" data-list="{{ lst.id }}" data-open="{{ open_count }}" data-done="{{ done_count }}">
+  <header class="list-head">
+    {{ ui.ring(done_count, open_count, 72, 8, label=true) }}
+    <div class="list-title">
+      <div class="title-row">
+        <h1><span class="title-text" data-max="100">{{ lst.name }}</span></h1>
+        <details class="pop">
+          <summary id="rename-btn" class="iconbtn" aria-label="Rename list" title="Rename list">{{ ui.icon('pencil') }}</summary>
+          <form class="pop-panel" method="post" action="{{ url_for('main.rename_list', list_id=lst.id) }}" data-live="rename">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="show" value="{{ show }}">
+            <label for="rename">List name</label>
+            <input id="rename" name="name" value="{{ lst.name }}" maxlength="100" required autocomplete="off">
+            <button class="btn btn-primary">Save name</button>
+          </form>
+        </details>
+      </div>
+      <p class="lede"><strong>{{ open_count }}</strong> open &middot; {{ done_count }} done</p>
+    </div>
+  </header>
+
+  <form class="composer" method="post" action="{{ url_for('main.add_item', list_id=lst.id) }}" data-live="add">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="show" value="{{ show }}">
+    <label class="sr-only" for="new-item">New item</label>
+    <span class="composer-icon">{{ ui.icon('plus', 20) }}</span>
+    <input id="new-item" name="text" maxlength="500" placeholder="Add an item" required autocomplete="off">
+    <button class="btn btn-primary">Add</button>
+  </form>
+
+  <div class="toolbar">
+    <nav class="filters" aria-label="Show items">
+      {% for key, label in (('all', 'All'), ('open', 'Open'), ('done', 'Done')) %}
+        <a href="{{ url_for('main.view_list', list_id=lst.id, show=(None if key == 'all' else key)) }}"
+           {% if show == key %}aria-current="page" class="active"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    {% if done_count %}
+    <form method="post" action="{{ url_for('main.clear_completed', list_id=lst.id) }}" data-live>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="show" value="{{ show }}">
+      <button class="btn btn-quiet">{{ ui.icon('broom', 16) }}Clear completed</button>
+    </form>
+    {% endif %}
+  </div>
+
+  {% if items %}
+  <form id="reorder" method="post" action="{{ url_for('main.reorder_items', list_id=lst.id) }}" data-live="order" hidden>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="show" value="{{ show }}">
+  </form>
+  <p class="sr-only" id="reorder-help">Press the up or down arrow key to move this item.</p>
+  <ul class="items">
+    {% for it in items %}
+    <li class="item{% if it.done %} is-done{% endif %}" data-id="{{ it.id }}">
+      <button type="button" id="grip-{{ it.id }}" class="grip" aria-label="Reorder item: {{ it.text }}" aria-describedby="reorder-help" title="Drag to reorder">{{ ui.icon('grip', 16) }}</button>
+      <form class="toggle" method="post" action="{{ url_for('main.toggle_item', item_id=it.id) }}" data-live="toggle">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="show" value="{{ show }}">
+        <button id="check-{{ it.id }}" class="check" aria-pressed="{{ 'true' if it.done else 'false' }}"
+                aria-label="{{ 'Mark as not done' if it.done else 'Mark as done' }}: {{ it.text }}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path pathLength="100" d="M6 12.5l4 4L18 8"/></svg></button>
+      </form>
+      <span class="text"><span class="strike" data-max="500">{{ it.text }}</span></span>
+      <details class="edit">
+        <summary id="edit-btn-{{ it.id }}" class="iconbtn" aria-label="Edit item: {{ it.text }}" title="Edit">{{ ui.icon('pencil', 16) }}</summary>
+        <form class="row" method="post" action="{{ url_for('main.edit_item', item_id=it.id) }}" data-live="edit">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="show" value="{{ show }}">
+          <label class="sr-only" for="edit-{{ it.id }}">Item text</label>
+          <input id="edit-{{ it.id }}" name="text" value="{{ it.text }}" maxlength="500" required autocomplete="off">
+          <button class="btn btn-primary">Save</button>
+        </form>
+      </details>
+      <form class="remove" method="post" action="{{ url_for('main.delete_item', item_id=it.id) }}" data-live>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="show" value="{{ show }}">
+        <button class="iconbtn danger" aria-label="Delete item: {{ it.text }}" title="Delete">{{ ui.icon('trash', 16) }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty">
+    {{ ui.logo(56) }}
+    <p>
+      {% if show == 'all' %}This list is empty. Add your first item above.
+      {% elif show == 'open' %}Nothing left to do here.
+      {% else %}No completed items yet.{% endif %}
+    </p>
+  </div>
+  {% endif %}
+
+  <footer class="list-actions">
+    <a class="btn btn-quiet danger" href="{{ url_for('main.confirm_delete_list', list_id=lst.id) }}">{{ ui.icon('trash', 16) }}Delete list&hellip;</a>
+  </footer>
+</div>
+{% endblock %}

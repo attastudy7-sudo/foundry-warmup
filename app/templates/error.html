@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }}{% endblock %}
+{% block content %}
+<section class="card dialog">
+  <h1 class="error-code">{{ code }}</h1>
+  <p>{{ message }}</p>
+  <p><a class="btn btn-primary" href="{{ url_for('main.home') }}">Go to my lists</a></p>
+</section>
+{% endblock %}

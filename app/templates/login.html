@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<section class="card auth">
+  <header class="auth-head">
+    {{ ui.logo(44) }}
+    <h1>Log in</h1>
+    <p class="lede">Pick up where you left off.</p>
+  </header>
+  <form method="post" action="{{ url_for('auth.login') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    {% if errors.form %}<p class="error form-error" role="alert">{{ errors.form }}</p>{% endif %}
+
+    <label class="sr-only" for="email">Email</label>
+    <input id="email" name="email" type="email" placeholder="Email" autocomplete="email" value="{{ email }}"
+           {% if errors.email %}aria-invalid="true" aria-describedby="email-error"{% endif %}>
+    {% if errors.email %}<p class="error" id="email-error" role="alert">{{ errors.email }}</p>{% endif %}
+
+    <label class="sr-only" for="password">Password</label>
+    <input id="password" name="password" type="password" placeholder="Password" autocomplete="current-password"
+           {% if errors.password %}aria-invalid="true" aria-describedby="password-error"{% endif %}>
+    {% if errors.password %}<p class="error" id="password-error" role="alert">{{ errors.password }}</p>{% endif %}
+
+    <button class="btn btn-primary block">Log in</button>
+  </form>
+  <p class="auth-alt">New here? <a href="{{ url_for('auth.signup') }}">Create an account</a></p>
+</section>
+{% endblock %}

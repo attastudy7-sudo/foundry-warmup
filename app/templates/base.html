@@ -1,0 +1,89 @@
+{% import "_ui.html" as ui %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Tick{% endblock %} · Tick</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230d8a63'/%3E%3Cpath d='M9 16.5l4.8 4.8L23.5 11' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/geist-latin-wght.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {# Optional enhancement: every action also works with JavaScript turned off. #}
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body class="{{ 'has-sidebar' if g.user else 'is-guest' }}">
+  <a class="skip" href="#main">Skip to content</a>
+
+  {% if g.user %}
+  <div class="mobilebar">
+    <button type="button" class="iconbtn" data-nav-open aria-controls="sidebar" aria-expanded="false" aria-label="Open menu">{{ ui.icon('menu', 20) }}</button>
+    <a class="brand" href="{{ url_for('main.home') }}">{{ ui.logo(24) }}<span>Tick</span></a>
+  </div>
+  <div class="scrim" data-nav-close></div>
+
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar">
+    <div class="side-top">
+      <a class="brand" href="{{ url_for('main.home') }}">{{ ui.logo(30) }}<span>Tick</span></a>
+      <button type="button" class="iconbtn side-close" data-nav-close aria-label="Close menu">{{ ui.icon('close') }}</button>
+    </div>
+
+    <nav class="side-nav" id="side-nav" aria-label="Lists">
+      <a class="nav-link" href="{{ url_for('main.lists_index') }}"
+         {% if request.endpoint == 'main.lists_index' %}aria-current="page"{% endif %}>
+        {{ ui.icon('grid') }}<span class="nav-name">Overview</span>
+      </a>
+
+      <p class="nav-heading">My lists</p>
+      <ul class="nav-lists">
+        {% for l in nav_lists %}
+        <li>
+          <a class="nav-link tone-{{ l.id % 6 }}" href="{{ url_for('main.view_list', list_id=l.id) }}"
+             {% if request.view_args and request.view_args.get('list_id') == l.id %}aria-current="page"{% endif %}>
+            {{ ui.ring(l.done_count, l.open_count, 18, 3) }}
+            <span class="nav-name">{{ l.name }}</span>
+            {% if l.open_count %}<span class="nav-count">{{ l.open_count }}</span>{% endif %}
+          </a>
+        </li>
+        {% else %}
+        <li class="nav-none">Nothing here yet</li>
+        {% endfor %}
+      </ul>
+    </nav>
+
+    <form class="side-new" method="post" action="{{ url_for('main.create_list') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="sr-only" for="side-new-list">New list name</label>
+      <input id="side-new-list" name="name" maxlength="100" placeholder="New list" required autocomplete="off">
+      <button class="iconbtn" aria-label="Create list">{{ ui.icon('plus') }}</button>
+    </form>
+
+    <div class="who">
+      <span class="avatar" aria-hidden="true">{{ g.user.email[0] | upper }}</span>
+      <span class="email" title="{{ g.user.email }}">{{ g.user.email }}</span>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="iconbtn" aria-label="Log out" title="Log out">{{ ui.icon('logout') }}</button>
+      </form>
+    </div>
+  </aside>
+  {% endif %}
+
+  <p class="sr-only" id="announce" aria-live="polite"></p>
+
+  <div class="toasts" id="toasts" role="status">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="toast toast-{{ category }}">
+          <p>{{ message }}</p>
+          <button type="button" class="iconbtn toast-close" aria-label="Dismiss">{{ ui.icon('close', 14) }}</button>
+        </div>
+      {% endfor %}
+    {% endwith %}
+  </div>
+
+  <main id="main" class="main enter">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
